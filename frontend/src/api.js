@@ -35,3 +35,14 @@ export function predict(student) {
     body: JSON.stringify({ student })
   });
 }
+
+export function predictBatch(students) {
+  return request("/api/predict/batch", {
+    method: "POST",
+    body: JSON.stringify({ students })
+  });
+}
+
+export function getTemplate() {
+  return request("/api/template");
+}

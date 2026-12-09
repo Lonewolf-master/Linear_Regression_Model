@@ -3,9 +3,9 @@
 Model to determine why students drop out of school — with a full web application
 on top of the exported model.
 
-A student's details are entered in a React form, posted to an Express API, scored
-by the trained Linear Regression model, and returned as a **dropout risk score
-from 0 to 100**.
+Enter one student in a form, or **upload a CSV / Excel file of many students**,
+and get a **dropout risk score from 0 to 100** for each row back from the trained
+Linear Regression model.
 
 ```
 frontend/  React 18 + Vite        form, gauge, score drivers
@@ -22,7 +22,11 @@ npm run install:all   # install backend + frontend dependencies
 npm run dev           # API on :4000, web on :5173
 ```
 
-Open http://localhost:5173, fill in the form and press **Predict risk score**.
+Open http://localhost:5173. Two modes:
+
+- **Single student** — fill in the form and press *Predict risk score*.
+- **Bulk upload** — drop a `.csv`, `.tsv`, `.xlsx` or `.xls` file and score every
+  row at once (see below).
 
 Run the two halves separately if you prefer:
 
@@ -72,6 +76,9 @@ data do). The API returns both:
 | GET | `/api/health` | model name, version, metrics |
 | GET | `/api/schema` | groups, 33 field definitions, dropdown options, risk bands |
 | POST | `/api/predict` | score one student |
+| POST | `/api/predict/batch` | score up to 2,000 students from one upload |
+| GET | `/api/template.csv` | ready-to-fill CSV with the 33 columns |
+| GET | `/api/template` | column list, categories and valid ranges |
 | GET | `/api/bands/:score` | look up the band for a score |
 
 ```bash
@@ -95,6 +102,38 @@ curl -X POST http://localhost:4000/api/predict \
 training medians (numeric) or the most frequent category (categorical) and
 reported in `imputedFields`. Unknown fields return `400`; out-of-range numbers
 or unknown categories return `422` with `details`.
+
+## Bulk upload (CSV / Excel)
+
+Upload a file with one student per row. The browser parses it (SheetJS, so
+`.csv`, tab- or semicolon-separated files and real `.xlsx`/`.xls` workbooks are
+all supported), maps columns to model fields, and posts all rows to
+`/api/predict/batch`.
+
+**Column matching** happens without any manual setup, in three passes:
+
+1. case-insensitive exact match on the field name (`semester_gpa`)
+2. normalised match, ignoring case/punctuation/spaces (`Semester GPA` → `semester_gpa`)
+3. a small alias table (`Sex` → `gender`, `GPA` → `semester_gpa`, …)
+
+Anything still unmatched is listed in the **Adjust mapping** editor, where you can
+point each of the 33 fields at any column, or leave it as *— impute —*. Extra
+columns (student names, phone numbers, `final_status`, …) are ignored, so you can
+upload the raw export straight from your student system.
+
+Header-only requirements: the first row must contain column headers. Blank cells
+are imputed, so you can upload partial data.
+
+**Results** show rows scored/failed, the cohort average, min–max and band counts,
+plus a per-row table. Any row that fails validation shows its error instead of
+scoring. *Download results CSV* exports every row with `risk_score`, `band`,
+`raw_score`, `clipped`, `status` and `errors`. The `open` link loads a single row
+into the manual form.
+
+A ready-to-fill template is available from the upload panel or `/api/template.csv`,
+and the accepted column names can be copied to the clipboard with one click.
+
+Limits: 20 MB per file, 2,000 rows per run, first sheet only.
 
 ## Risk bands
 
@@ -123,8 +162,15 @@ npm test        # node --test, 11 tests
 ```
 
 Covers: scorer parity with the saved sklearn predictions, encoded-vector length,
-clamping behaviour, imputation reporting, band boundaries, and the API's
-200/400/422 paths.
+clamping behaviour, imputation reporting, band boundaries, the API's
+200/400/422 paths, and batch scoring (per-row failures, summary stats, template
+CSV shape, batch-vs-single agreement).
+
+End-to-end upload check (real CSV and XLSX through the frontend parser):
+
+```bash
+node /tmp/e2e.mjs    # 25 rows: 33/33 columns auto-mapped, identical CSV/XLSX results
+```
 
 ## Re-exporting the model
 

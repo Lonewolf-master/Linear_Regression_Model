@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { getSchema, predict } from "./api.js";
 import { defaultsFromSchema, toPayload } from "./format.js";
 import Field from "./components/Field.jsx";
 import Gauge from "./components/Gauge.jsx";
 import ResultPanel from "./components/ResultPanel.jsx";
+import UploadPanel from "./components/UploadPanel.jsx";
 
 const HISTORY_KEY = "legah.risk.history";
 
@@ -27,6 +28,9 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [showExplain, setShowExplain] = useState(true);
   const [history, setHistory] = useState(readHistory);
+  const [mode, setMode] = useState("single");
+  const [batchRun, setBatchRun] = useState(null);
+  const templateCache = useRef(null);
 
   // Load the form definition from the API (options come from the fitted encoder).
   useEffect(() => {
@@ -73,6 +77,24 @@ export default function App() {
     setError(null);
     setErrors([]);
   }, [schema]);
+
+  /** Loads an uploaded row into the single-student form and switches view. */
+  const useRowInForm = useCallback(
+    (student) => {
+      setValues((current) => {
+        const next = { ...current };
+        for (const [key, value] of Object.entries(student)) {
+          next[key] = value === "" ? next[key] : value;
+        }
+        return next;
+      });
+      setMode("single");
+      setResult(null);
+      setError(null);
+      setErrors([]);
+    },
+    []
+  );
 
   const submit = async (event) => {
     event.preventDefault();
@@ -171,6 +193,61 @@ export default function App() {
         </aside>
       </header>
 
+      <div className="mode-switch" role="tablist" aria-label="Input mode">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === "single"}
+          className={mode === "single" ? "tab active" : "tab"}
+          onClick={() => setMode("single")}
+        >
+          Single student
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === "bulk"}
+          className={mode === "bulk" ? "tab active" : "tab"}
+          onClick={() => setMode("bulk")}
+        >
+          Bulk upload (CSV / Excel)
+        </button>
+      </div>
+
+      {mode === "bulk" && (
+        <div className="bulk-layout">
+          <UploadPanel
+            fields={fields}
+            onUseRow={useRowInForm}
+            onBatchResult={setBatchRun}
+            templateCache={templateCache}
+          />
+          {batchRun && (
+            <div className="card bulk-summary">
+              <h3>Latest upload</h3>
+              <p className="tiny">
+                {batchRun.fileName} · {batchRun.succeeded} of {batchRun.count} rows scored
+              </p>
+              <dl className="model-card-dl">
+                <div>
+                  <dt>Cohort average</dt>
+                  <dd>{batchRun.summary.averageRiskScore ?? "—"}</dd>
+                </div>
+                <div>
+                  <dt>Highest</dt>
+                  <dd>{batchRun.summary.maxRiskScore ?? "—"}</dd>
+                </div>
+              </dl>
+              <p className="tiny">
+                {batchRun.summary.bandCounts.critical ?? 0} critical ·{" "}
+                {batchRun.summary.bandCounts.high ?? 0} high-risk students in this file.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {mode === "single" && (
       <form onSubmit={submit} className="layout">
         <div className="form-column">
           <nav className="tabs" aria-label="Field groups">
@@ -284,6 +361,7 @@ export default function App() {
           </p>
         </aside>
       </form>
+      )}
     </div>
   );
 }
