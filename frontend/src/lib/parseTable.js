@@ -1,22 +1,31 @@
 import * as XLSX from "xlsx";
 
-const MAX_BYTES = 20 * 1024 * 1024; // 20 MB
+const MAX_BYTES = 20 * 1024 * 1024; // 20 MB — browser upload limit
 
 /**
  * Reads a CSV / TSV / XLSX / XLS file into { columns, rows }.
  * Uses SheetJS so comma-, semicolon- and tab-separated files all work, as do
  * real .xlsx workbooks (first sheet).
  */
-export async function parseTableFile(file) {
+export async function parseTableFile(file, { maxBytes = MAX_BYTES, maxRows = 0 } = {}) {
   if (!file) throw new Error("No file selected.");
-  if (file.size > MAX_BYTES) {
-    throw new Error(`File is ${(file.size / 1024 / 1024).toFixed(1)} MB; the limit is 20 MB.`);
+  if (file.size > maxBytes) {
+    throw new Error(
+      `File is ${(file.size / 1024 / 1024).toFixed(1)} MB; the limit is ${(maxBytes / 1024 / 1024).toFixed(0)} MB.`
+    );
   }
 
   const buffer = await file.arrayBuffer();
   let workbook;
   try {
-    workbook = XLSX.read(buffer, { type: "array", cellDates: false, raw: false });
+    workbook = XLSX.read(buffer, {
+      type: "array",
+      cellDates: false,
+      raw: false,
+      // sheetRows stops parsing after N rows, which keeps `--limit` fast on
+      // large files. +1 because the header occupies the first row.
+      ...(maxRows > 0 ? { sheetRows: maxRows + 1 } : {})
+    });
   } catch {
     throw new Error("Could not read that file. Expected a .csv, .tsv, .xlsx or .xls file.");
   }

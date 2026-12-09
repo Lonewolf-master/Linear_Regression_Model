@@ -11,6 +11,7 @@
     "dev:web": "npm --prefix frontend run dev",
     "start": "npm --prefix backend start",
     "build": "npm --prefix frontend run build",
-    "test": "npm --prefix backend test"
+    "test": "npm --prefix backend test",
+    "batch": "node scripts/batch-score.mjs"
   }
 }

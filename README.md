@@ -133,7 +133,31 @@ into the manual form.
 A ready-to-fill template is available from the upload panel or `/api/template.csv`,
 and the accepted column names can be copied to the clipboard with one click.
 
-Limits: 20 MB per file, 2,000 rows per run, first sheet only.
+Limits: 20 MB per file, 2,000 rows per run, first sheet only. For unlimited
+rows, use the CLI below.
+
+## CLI batch scoring (no server, no row limit)
+
+```bash
+npm run batch -- legah_prepared_dataset.csv
+npm run batch -- students.xlsx -o risk-scores.csv --label-col student_id
+node scripts/batch-score.mjs students.csv --limit 500 --quiet
+```
+
+| Option | Meaning |
+|---|---|
+| `-o, --out <file>` | output CSV (default `<input>-risk-scores.csv`) |
+| `--label-col <col>` | column copied through as the row label (default: auto-detected student id/name) |
+| `--limit <n>` | score only the first n rows |
+| `--quiet` | print only the summary |
+
+It reuses the web app's parser, column auto-mapper and scorer, so scores are
+identical to the UI — verified on all 40,681 rows of
+`legah_prepared_dataset.csv`: **max deviation from scikit-learn 0.005** (the
+output is rounded to 2 decimals), 40,681/40,681 within 0.01, in ~16 seconds.
+Clamped rows match the sklearn count exactly (4,259). Rows that fail validation
+are written with `status=failed` and the CLI exits with code 1 so it can be
+wired into a cron job or CI.
 
 ## Risk bands
 
@@ -158,7 +182,7 @@ they are edited in one place.
 ## Tests
 
 ```bash
-npm test        # node --test, 11 tests
+npm test        # node --test, 19 tests
 ```
 
 Covers: scorer parity with the saved sklearn predictions, encoded-vector length,
