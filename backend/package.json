@@ -1,0 +1,20 @@
+{
+  "name": "legah-dropout-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Express API that scores student dropout risk with the exported LEGah linear regression model",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test test/api.test.js test/cli.test.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2"
+  }
+}
